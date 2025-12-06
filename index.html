@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Taxi City: Rich Edition</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #1a1a1a; font-family: 'Arial', sans-serif; -webkit-user-select: none; user-select: none; }
+        canvas { display: block; }
+        
+        /* UI GERAL */
+        .ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; display: flex; display: -webkit-flex; 
+            flex-direction: column; -webkit-flex-direction: column;
+            justify-content: center; -webkit-justify-content: center;
+            align-items: center; -webkit-align-items: center;
+        }
+        
+        .btn-ui {
+            pointer-events: auto; background: linear-gradient(45deg, #ff9900, #ff5500);
+            border: none; padding: 15px 40px; color: white; font-size: 20px;
+            font-weight: bold; border-radius: 30px; margin: 10px; cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5); text-transform: uppercase; border: 2px solid white;
+        }
+        .btn-ui:active { transform: scale(0.95); }
+        .btn-secondary { background: linear-gradient(45deg, #555, #333); font-size: 16px; padding: 10px 30px; }
+        
+        /* Botão Reparar */
+        #btn-repair {
+            position: absolute; top: 120px; right: 20px;
+            width: 60px; height: 60px; border-radius: 50%;
+            background: #e74c3c;
+            border: 2px solid #fff; color: white; font-size: 10px; font-weight: bold;
+            display: none; align-items: center; justify-content: center; flex-direction: column;
+            pointer-events: auto; cursor: pointer; box-shadow: 0 0 10px #f00; animation: pulse 1s infinite;
+        }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+        .btn-small {
+            padding: 5px 10px; font-size: 12px; position: absolute; top: 10px;
+            z-index: 100; border: 1px solid rgba(255,255,255,0.3); pointer-events: auto; background: #222; color: white;
+        }
+
+        #menu-screen { background: rgba(0, 0, 0, 0.85); z-index: 10; }
+        h1 { color: white; font-size: 40px; margin-bottom: 10px; text-align: center; font-style: italic; letter-spacing: 2px; }
+        
+        #shop-screen { background: rgba(0, 0, 0, 0.9); z-index: 11; display: none; }
+        .shop-info { color: white; margin-bottom: 15px; font-size: 18px; text-align: center; }
+        .price-tag { color: #ffd700; font-weight: bold; font-size: 22px; }
+
+        /* HUD JOGO */
+        #game-hud { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        
+        /* SLIDER GOD */
+        #god-controls {
+            position: absolute; top: 80px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.6); padding: 5px 15px; border-radius: 20px;
+            border: 1px solid cyan; pointer-events: auto; display: none; z-index: 50;
+        }
+        #god-val-display { color: cyan; font-size: 12px; font-weight: bold; text-align: center; }
+
+        /* BARRA DE HP MINIMALISTA */
+        #hp-container {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            width: 200px; height: 6px; background: rgba(0,0,0,0.5); 
+            border-radius: 3px; overflow: hidden; z-index: 80;
+        }
+        #hp-fill {
+            width: 100%; height: 100%; background: #00ff00;
+            transition: width 0.2s, background 0.3s;
+        }
+
+        /* MINIMAPA */
+        #minimap-container {
+            position: absolute; top: 20px; left: 20px;
+            width: 90px; height: 90px;
+            background: rgba(0,0,0,0.5); border: 2px solid #fff;
+            border-radius: 50%; overflow: hidden;
+            z-index: 90;
+        }
+        #minimap-content { position: relative; width: 100%; height: 100%; transform-origin: center; }
+        .mm-player { position: absolute; width: 4px; height: 4px; background: cyan; border-radius: 50%; top: 50%; left: 50%; margin-left:-2px; margin-top:-2px; z-index: 2; }
+        .mm-obj { position: absolute; width: 6px; height: 6px; background: lime; border-radius: 50%; margin-left:-3px; margin-top:-3px; z-index: 1; }
+
+        /* MISSAO */
+        #mission-panel {
+            position: absolute; top: 40px; width: 100%;
+            text-align: center; pointer-events: none;
+            text-shadow: 1px 1px 0 #000;
+        }
+        #mission-text { font-size: 16px; font-weight: bold; color: white; display: block; margin-bottom: 2px; }
+        #mission-timer { font-size: 20px; color: #ff4444; font-weight: bold; display: block; }
+        #record-display { font-size: 12px; color: #ffd700; margin-top: 2px; opacity: 0.8; }
+
+        .coin-counter {
+            position: absolute; top: 20px; right: 20px;
+            color: #ffd700; font-size: 24px;
+            font-weight: bold; text-shadow: 1px 1px 0 #000;
+        }
+
+        /* CONTROLES MOBILE */
+        #controls {
+            position: absolute; bottom: 40px; width: 100%; height: 120px;
+            pointer-events: none; display: none; 
+            display: -webkit-flex; justify-content: space-between; -webkit-justify-content: space-between;
+            padding: 0 20px; box-sizing: border-box;
+        }
+        .control-group { pointer-events: auto; display: flex; display: -webkit-flex; gap: 15px; }
+        .btn-ctrl {
+            width: 60px; height: 60px; background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255,255,255,0.4); border-radius: 50%;
+            display: flex; display: -webkit-flex; align-items: center; -webkit-align-items: center; justify-content: center; -webkit-justify-content: center;
+            font-size: 24px; color: white; user-select: none;
+        }
+        .btn-ctrl:active { background: rgba(255, 255, 255, 0.3); }
+        .pedals { flex-direction: column; -webkit-flex-direction: column; justify-content: flex-end; -webkit-justify-content: flex-end; }
+        .pedals .btn-ctrl { border-radius: 10px; height: 50px; font-size: 18px; margin-top: 10px; }
+        
+        /* GOD COLORS */
+        #god-presets { display: none; margin-bottom: 15px; width: 90%; max-width: 400px; text-align: center; pointer-events: auto; }
+        .color-btn {
+            width: 25px; height: 25px; border-radius: 50%; border: 2px solid white;
+            display: inline-block; margin: 3px; cursor: pointer; box-shadow: 0 0 5px black;
+        }
+        .color-btn:active { transform: scale(0.8); }
+    </style>
+</head>
+<body>
+
+    <!-- MENU -->
+    <div id="menu-screen" class="ui-layer">
+        <h1>TAXI CITY<br><span style="font-size:18px; color:#ffd700;">RICH EDITION</span></h1>
+        
+        <button class="btn-ui" onclick="startGame()">JOGAR</button>
+        <button class="btn-ui btn-secondary" onclick="openShop()">GARAGEM</button>
+        <button class="btn-ui" style="background:#90f;" onclick="playGacha()">SORTEAR ($2000)</button>
+
+        <div style="color:white; margin-top:20px; font-size: 18px;">Moedas: <span id="menu-money" style="color:#ffd700;">0</span></div>
+        <div style="color:#aaa; font-size:11px; margin-top:10px;">PC: W,A,S,D para dirigir</div>
+    </div>
+
+    <!-- LOJA -->
+    <div id="shop-screen" class="ui-layer">
+        <h1>GARAGEM</h1>
+        <div class="shop-info">
+            <div id="shop-car-name" style="font-weight:bold; font-size:24px;">Carro</div>
+            <div id="shop-car-cat" style="color:#aaa; font-size:14px; margin-bottom:5px;">Categoria</div>
+            <div id="shop-car-price" class="price-tag">Preco</div>
+            <div id="shop-stats" style="font-size:14px; color:#ddd; margin-top:5px; font-family:monospace;"></div>
+        </div>
+        
+        <!-- 15 GOD COLORS -->
+        <div id="god-presets">
+             <div style="color:white; font-size:12px; margin-bottom:5px;">COR DO CRIADOR:</div>
+             <span class="color-btn" style="background:#ffffff" onclick="setGodColor(0xffffff)"></span>
+             <span class="color-btn" style="background:#ff0000" onclick="setGodColor(0xff0000)"></span>
+             <span class="color-btn" style="background:#00ff00" onclick="setGodColor(0x00ff00)"></span>
+             <span class="color-btn" style="background:#0000ff" onclick="setGodColor(0x0000ff)"></span>
+             <span class="color-btn" style="background:#ffff00" onclick="setGodColor(0xffff00)"></span>
+             <span class="color-btn" style="background:#00ffff" onclick="setGodColor(0x00ffff)"></span>
+             <span class="color-btn" style="background:#ff00ff" onclick="setGodColor(0xff00ff)"></span>
+             <span class="color-btn" style="background:#111111" onclick="setGodColor(0x111111)"></span>
+             <span class="color-btn" style="background:#ff8800" onclick="setGodColor(0xff8800)"></span>
+             <span class="color-btn" style="background:#8800ff" onclick="setGodColor(0x8800ff)"></span>
+             <span class="color-btn" style="background:#00ff88" onclick="setGodColor(0x00ff88)"></span>
+             <span class="color-btn" style="background:#ffaaaa" onclick="setGodColor(0xffaaaa)"></span>
+             <span class="color-btn" style="background:#aaffaa" onclick="setGodColor(0xaaffaa)"></span>
+             <span class="color-btn" style="background:#aaaaff" onclick="setGodColor(0xaaaaff)"></span>
+             <span class="color-btn" style="background:#555555" onclick="setGodColor(0x555555)"></span>
+        </div>
+
+        <div style="pointer-events: auto;">
+            <button class="btn-ui btn-secondary" style="padding: 10px 20px;" onclick="prevCar()"> &lt; </button>
+            <button class="btn-ui" id="btn-buy-equip" onclick="buyOrEquip()">EQUIPAR</button>
+            <button class="btn-ui btn-secondary" style="padding: 10px 20px;" onclick="nextCar()"> &gt; </button>
+        </div>
+        <button class="btn-ui btn-secondary" style="margin-top: 20px; font-size: 14px;" onclick="closeShop()">VOLTAR</button>
+    </div>
+
+    <!-- HUD -->
+    <div id="game-hud">
+        <div id="minimap-container">
+            <div id="minimap-content">
+                <div class="mm-player"></div>
+                <div class="mm-obj" id="mm-target"></div>
+            </div>
+        </div>
+
+        <div id="god-controls">
+            <div id="god-val-display">VELOCIDADE: 100%</div>
+            <input type="range" id="god-slider" min="1" max="500" value="100" style="width:200px;">
+        </div>
+
+        <div id="btn-repair" onclick="repairCar()">REPARAR<br>$100</div>
+
+        <!-- HP BAR Minimalista -->
+        <div id="hp-container"><div id="hp-fill"></div></div>
+
+        <button class="btn-small" style="right: 150px; top: 10px;" onclick="exitToMenu()">MENU</button>
+        <button class="btn-small" style="right: 210px; top: 10px;" id="btn-sound" onclick="toggleSound()">SOM</button>
+
+        <div id="mission-panel">
+            <span id="mission-text">Siga a SETA</span>
+            <div id="mission-timer">00:00</div>
+            <div id="record-display">Recorde: -- s</div>
+        </div>
+
+        <div class="coin-counter"><span style="color:#ffd700; margin-right:5px;">$</span> <span id="game-money">0</span></div>
+        
+        <div id="controls">
+            <div class="control-group arrows">
+                <div class="btn-ctrl" id="btn-left">&lt;</div>
+                <div class="btn-ctrl" id="btn-right">&gt;</div>
+            </div>
+            <div class="control-group pedals">
+                <div class="btn-ctrl" id="btn-gas">^</div>
+                <div class="btn-ctrl" id="btn-brake">v</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Three.js R100 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/100/three.min.js"></script>
+
+    <script>
+        var SoundManager = function() { this.ctx = null; this.enabled = true; this.osc = null; };
+        SoundManager.prototype.init = function() { if (!this.ctx) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); } if(this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); };
+        SoundManager.prototype.playTone = function(f, t, d, v) { if(!this.enabled || !this.ctx) return; if(v === undefined) v = 0.1; var o = this.ctx.createOscillator(); var g = this.ctx.createGain(); o.type = t; o.frequency.value = f; g.gain.value = v; try { g.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + d); } catch(e) { g.gain.value = 0; } o.connect(g); g.connect(this.ctx.destination); o.start(); o.stop(this.ctx.currentTime + d); };
+        SoundManager.prototype.startEngine = function() { if(!this.enabled || !this.ctx || this.osc) return; this.osc = this.ctx.createOscillator(); this.g = this.ctx.createGain(); this.osc.type = 'sawtooth'; this.osc.frequency.value = 50; this.g.gain.value = 0.03; this.osc.connect(this.g); this.g.connect(this.ctx.destination); this.osc.start(); };
+        SoundManager.prototype.stopEngine = function() { if(this.osc){ this.osc.stop(); this.osc = null; } };
+        SoundManager.prototype.updatePitch = function(s) { if(this.osc && this.ctx) { var freq = 50 + (Math.abs(s) * 100); if(this.osc.frequency.setTargetAtTime) { this.osc.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.1); } else { this.osc.frequency.value = freq; } } };
+        SoundManager.prototype.toggle = function() { this.enabled = !this.enabled; if(!this.enabled) this.stopEngine(); else if(gameMode === 'PLAY') this.startEngine(); return this.enabled; };
+        var sound = new SoundManager();
+
+        // --- DADOS ---
+        var playerData = { money: 0, ownedSkins: [0], equippedSkin: 0, bestRecord: 999 };
+        if(window.localStorage && localStorage.getItem('taxiUltimateData')) {
+            try { playerData = JSON.parse(localStorage.getItem('taxiUltimateData')); } catch(e) {}
+        }
+        function saveData() { if(window.localStorage) { localStorage.setItem('taxiUltimateData', JSON.stringify(playerData)); } updateUI(); }
+
+        var cars = [
+            { id: 0, name: "Lata Velha", cat: "COMUM", type: "sedan", color: 0x888888, price: 0, accel: 0.008, friction: 0.95 },
+            { id: 1, name: "Entregador", cat: "COMUM", type: "pickup", color: 0xdddddd, price: 500, accel: 0.009, friction: 0.95 },
+            { id: 2, name: "Taxi Classico", cat: "COMUM", type: "sedan", color: 0xffcc00, price: 1000, accel: 0.010, friction: 0.95 },
+            { id: 3, name: "Executivo", cat: "RARO", type: "sedan", color: 0x111111, price: 2500, accel: 0.018, friction: 0.97 },
+            { id: 4, name: "Trilheiro", cat: "RARO", type: "pickup", color: 0x2e8b57, price: 3000, accel: 0.018, friction: 0.97 },
+            { id: 5, name: "Muscle V6", cat: "RARO", type: "sport", color: 0xff4500, price: 4000, accel: 0.022, friction: 0.97 },
+            { id: 6, name: "Interceptor", cat: "EPICO", type: "sedan", color: 0x003366, price: 8000, accel: 0.030, friction: 0.98 },
+            { id: 7, name: "Spyder GT", cat: "EPICO", type: "sport", color: 0x00ced1, price: 12000, accel: 0.035, friction: 0.98 },
+            { id: 8, name: "Big Foot", cat: "EPICO", type: "pickup", color: 0x8b0000, price: 15000, accel: 0.032, friction: 0.98 },
+            { id: 9, name: "Hyperon Z", cat: "LENDARIO", type: "sport", color: 0x9932cc, price: 40000, accel: 0.055, friction: 0.985 },
+            { id: 10, name: "Formula-X", cat: "LENDARIO", type: "sport", color: 0xff0000, price: 60000, accel: 0.065, friction: 0.985 },
+            { id: 11, name: "Cyber Truck", cat: "LENDARIO", type: "pickup", color: 0xc0c0c0, price: 80000, accel: 0.075, friction: 0.985 },
+            { id: 12, name: "O CRIADOR", cat: "GOD MODE", type: "sport", color: 0xffffff, price: 500000, accel: 0.05, friction: 0.99, isGod: true }
+        ];
+
+        var godSpeedMult = 0.05;
+        document.getElementById('god-slider').addEventListener('input', function(e){
+            var val = parseInt(e.target.value);
+            godSpeedMult = val / 2000; 
+            document.getElementById('god-val-display').innerText = "VELOCIDADE: " + val + "%";
+        });
+        
+        function setGodColor(hex) {
+            cars[12].color = hex;
+            if(gameMode === 'SHOP' && shopIdx === 12) buildCarModel(cars[12]);
+        }
+
+        var scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        scene.fog = new THREE.Fog(0x87CEEB, 20, 100);
+        var camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        var renderer = new THREE.WebGLRenderer({ antialias: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        var ambientLight = new THREE.AmbientLight(0xffffff, 0.5); scene.add(ambientLight);
+        var sunLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        sunLight.position.set(50, 100, 50); sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 1024; sunLight.shadow.mapSize.height = 1024;
+        scene.add(sunLight);
+
+        var plane = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000), new THREE.MeshPhongMaterial({ color: 0x1a1a1a }));
+        plane.rotation.x = -Math.PI / 2; plane.receiveShadow = true; scene.add(plane);
+
+        var buildings = []; 
+        var buildingGeo = new THREE.BoxGeometry(1, 1, 1); var buildingMat = new THREE.MeshPhongMaterial({ color: 0x555555 });
+        var treeTrunk = new THREE.CylinderGeometry(0.3, 0.4, 1.5, 6); var treeTop = new THREE.ConeGeometry(1.5, 3, 8);
+        var matTrunk = new THREE.MeshLambertMaterial({color: 0x8B4513}); var matLeaf = new THREE.MeshLambertMaterial({color: 0x228B22});
+
+        function createCity() {
+            for (var i = 0; i < 400; i++) {
+                var x = (Math.random()-0.5)*800; var z = (Math.random()-0.5)*800;
+                if (Math.abs(x)<50 && Math.abs(z)<50) continue;
+                var rnd = Math.random();
+                if (rnd > 0.3) {
+                    var w = Math.random()*6+4; var d = Math.random()*6+4; var h = Math.random()*30+5;
+                    var m = new THREE.Mesh(buildingGeo, buildingMat); m.position.set(x,h/2,z); m.scale.set(w,h,d);
+                    m.castShadow = true; m.receiveShadow = true; scene.add(m); buildings.push({ x:x, z:z, w:w, d:d });
+                } else if (rnd > 0.1) {
+                    var g = new THREE.Group(); var t = new THREE.Mesh(treeTrunk, matTrunk); t.position.y=0.75;
+                    var l = new THREE.Mesh(treeTop, matLeaf); l.position.y=2.5;
+                    g.add(t); g.add(l); g.position.set(x,0,z); scene.add(g); buildings.push({x:x, z:z, w:1, d:1});
+                }
+            }
+        }
+        createCity();
+
+        // --- MOEDAS (GERAÇÃO AUTOMÁTICA) ---
+        var coins = [];
+        var coinGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.1, 16);
+        var coinMat = new THREE.MeshBasicMaterial({ color: 0xffd700 });
+        function createCoins() {
+            for(var i=0; i<100; i++) { // Mais moedas
+                var c = new THREE.Mesh(coinGeo, coinMat);
+                c.position.set((Math.random()-0.5)*700, 1, (Math.random()-0.5)*700);
+                c.rotation.x = Math.PI/2;
+                scene.add(c); coins.push(c);
+            }
+        }
+        createCoins();
+
+        var trafficCars = [];
+        var trafficGeo = new THREE.BoxGeometry(2, 1, 4);
+        var trafficMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+        function spawnTraffic() {
+            for(var i=0; i<30; i++) {
+                var tc = new THREE.Mesh(trafficGeo, trafficMat);
+                tc.position.set((Math.random()-0.5)*600, 0.5, (Math.random()-0.5)*600);
+                tc.castShadow = true;
+                tc.userData = { speed: (Math.random() * 0.3) + 0.1, dir: (Math.random() > 0.5 ? 1 : -1), axis: (Math.random() > 0.5 ? 'x' : 'z') };
+                if(tc.userData.axis === 'x') tc.rotation.y = Math.PI/2;
+                scene.add(tc); trafficCars.push(tc);
+            }
+        }
+        spawnTraffic();
+
+        var carGroup = new THREE.Group(); scene.add(carGroup);
+        function buildCarModel(carData) {
+            while(carGroup.children.length > 0) carGroup.remove(carGroup.children[0]);
+            var colMat = new THREE.MeshPhongMaterial({ color: carData.color });
+
+            if (carData.type === 'sedan') {
+                var b = new THREE.Mesh(new THREE.BoxGeometry(2, 0.8, 4.2), colMat); b.position.y=0.6; b.castShadow=true; carGroup.add(b);
+                var r = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.6, 2.2), colMat); r.position.set(0,1.3,-0.4); carGroup.add(r);
+            } else if (carData.type === 'pickup') {
+                var b = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.0, 4.6), colMat); b.position.y=0.9; b.castShadow=true; carGroup.add(b);
+                var c = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.8, 1.8), colMat); c.position.set(0,1.8,0.5); carGroup.add(c);
+            } else {
+                var b = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 4.4), colMat); b.position.y=0.5; b.castShadow=true; carGroup.add(b);
+                var r = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.5, 1.5), colMat); r.position.set(0,1.0,-0.5); carGroup.add(r);
+                var s = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.6), colMat); s.position.set(0,1.1,-2.0); carGroup.add(s);
+            }
+            var wGeo = new THREE.CylinderGeometry(0.4,0.4,0.4,16); var wMat = new THREE.MeshBasicMaterial({color:0x000000});
+            var pos = [[1.1,1.2],[-1.1,1.2],[1.1,-1.2],[-1.1,-1.2]];
+            for(var j=0; j<4; j++) {
+                var w = new THREE.Mesh(wGeo, wMat); w.rotation.z=Math.PI/2;
+                w.position.set(pos[j][0], 0.4, pos[j][1]); carGroup.add(w);
+            }
+            
+            // LUZES PERMANENTES NO CARRO (Para a noite)
+            var hlL = new THREE.SpotLight(0xffffff, 0); hlL.angle=0.6; hlL.distance=200; hlL.position.set(0,1,1);
+            var tgtL = new THREE.Object3D(); tgtL.position.set(0,-1,30); carGroup.add(tgtL); hlL.target=tgtL;
+            var pl = new THREE.PointLight(0xffffff, 0, 30); pl.position.set(0,1,3);
+            hlL.userData={type:'head'}; pl.userData={type:'head'};
+            carGroup.add(hlL); carGroup.add(pl);
+        }
+
+        var skidMarks = [];
+        var skidMat = new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+
+        function createSkidMark() {
+            var m1 = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), skidMat.clone());
+            var m2 = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), skidMat.clone());
+            m1.rotation.x = -Math.PI/2; m2.rotation.x = -Math.PI/2;
+            var p1 = new THREE.Vector3(1.1, 0.05, -1.2).applyMatrix4(carGroup.matrixWorld);
+            var p2 = new THREE.Vector3(-1.1, 0.05, -1.2).applyMatrix4(carGroup.matrixWorld);
+            m1.position.copy(p1); m2.position.copy(p2);
+            scene.add(m1); scene.add(m2); skidMarks.push(m1); skidMarks.push(m2);
+        }
+
+        function updateEffects() {
+            for (var j = skidMarks.length - 1; j >= 0; j--) {
+                var sk = skidMarks[j];
+                sk.material.opacity -= 0.01;
+                if(sk.material.opacity <= 0) { scene.remove(sk); skidMarks.splice(j, 1); }
+            }
+        }
+
+        var inputs={up:false,down:false,left:false,right:false};
+        var speed=0, angle=0, gameMode='MENU'; var dayTime = 0;
+        var hp = 100;
+
+        function setupTouch(id, k) {
+            var el=document.getElementById(id); if(!el) return;
+            var on = function(e){ if(e.preventDefault) e.preventDefault(); inputs[k]=true; el.style.background="rgba(0,255,255,0.4)"; };
+            var off = function(e){ if(e.preventDefault) e.preventDefault(); inputs[k]=false; el.style.background="rgba(255,255,255,0.2)"; };
+            el.addEventListener('touchstart', on); el.addEventListener('touchend', off);
+            el.addEventListener('mousedown', on); el.addEventListener('mouseup', off);
+        }
+        setupTouch('btn-gas','up'); setupTouch('btn-brake','down'); setupTouch('btn-left','left'); setupTouch('btn-right','right');
+
+        window.repairCar = function() {
+            if(playerData.money >= 100) {
+                playerData.money -= 100; hp = 100; updateUI(); saveData();
+            } else { alert("Sem dinheiro ($100)"); }
+        };
+
+        var guideArrow = new THREE.Group();
+        var am = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.5, 16), new THREE.MeshBasicMaterial({color:0xffff00, transparent:true, opacity:0.8}));
+        am.rotation.x=Math.PI/2; am.position.z=1.5; guideArrow.add(am); scene.add(guideArrow);
+        var marker = new THREE.Mesh(new THREE.CylinderGeometry(1,1,100,16), new THREE.MeshBasicMaterial({color:0x00ff00, transparent:true, opacity:0.3}));
+        marker.position.y=50; scene.add(marker);
+        
+        var missionState='WAITING'; var missionStartTime=0;
+        var missionTimer = 0;
+
+        function setMission() {
+            var valid=false; var cx, cz;
+            while(!valid) {
+                valid=true; cx=(Math.random()-0.5)*700; cz=(Math.random()-0.5)*700;
+                for(var i=0; i<buildings.length; i++) { if(Math.abs(cx-buildings[i].x)<10 && Math.abs(cz-buildings[i].z)<10) valid=false; }
+                if(carGroup.position.distanceTo(new THREE.Vector3(cx,0,cz)) < 200) valid=false;
+            }
+            marker.position.set(cx,0,cz);
+            missionStartTime = Date.now();
+        }
+        setMission();
+
+        var shopIdx=0;
+        window.startGame = function() { 
+            sound.init(); gameMode='PLAY'; hp = 100;
+            document.getElementById('menu-screen').style.display='none'; 
+            document.getElementById('game-hud').style.display='block'; 
+            document.getElementById('controls').style.display='flex'; 
+            var c = cars[playerData.equippedSkin];
+            buildCarModel(c); 
+            if(c.isGod) document.getElementById('god-controls').style.display = 'block';
+            else document.getElementById('god-controls').style.display = 'none';
+            sound.startEngine(); 
+        };
+        window.exitToMenu = function() { gameMode='MENU'; sound.stopEngine(); speed=0; document.getElementById('game-hud').style.display='none'; document.getElementById('menu-screen').style.display='flex'; };
+        window.openShop = function() { gameMode='SHOP'; document.getElementById('menu-screen').style.display='none'; document.getElementById('shop-screen').style.display='block'; updateShopUI(); };
+        window.closeShop = function() { gameMode='MENU'; buildCarModel(cars[playerData.equippedSkin]); document.getElementById('shop-screen').style.display='none'; document.getElementById('menu-screen').style.display='flex'; };
+        
+        window.playGacha = function() {
+            if(playerData.money < 2000) { alert("Precisa de $2000!"); return; }
+            playerData.money -= 2000;
+            var rnd = Math.floor(Math.random() * 12);
+            var c = cars[rnd];
+            alert("GANHOU: " + c.name);
+            var has = false; for(var i=0; i<playerData.ownedSkins.length; i++) if(playerData.ownedSkins[i]===rnd) has=true;
+            if(!has) { playerData.ownedSkins.push(rnd); } else { playerData.money+=500; }
+            saveData();
+        };
+
+        function updateShopUI() { 
+            var c=cars[shopIdx]; 
+            document.getElementById('shop-car-name').innerText=c.name; 
+            document.getElementById('shop-car-cat').innerText=c.cat;
+            var stats = "Acel: " + Math.round(c.accel*1000);
+            if(c.isGod) stats = "PODER TOTAL";
+            document.getElementById('shop-stats').innerText = stats;
+            if(c.isGod) document.getElementById('god-presets').style.display = 'block';
+            else document.getElementById('god-presets').style.display = 'none';
+            var btn=document.getElementById('btn-buy-equip'); var pr=document.getElementById('shop-car-price');
+            buildCarModel(c);
+            var owned = false; for(var i=0; i<playerData.ownedSkins.length; i++) if(playerData.ownedSkins[i] === c.id) owned = true;
+            if(owned) { pr.innerText="OK"; pr.style.color="#0f0"; if(playerData.equippedSkin===c.id) { btn.innerText="EQUIPADO"; btn.disabled=true; } else { btn.innerText="EQUIPAR"; btn.disabled=false; } } 
+            else { pr.innerText=c.price+" $"; pr.style.color="#ffd700"; btn.innerText="COMPRAR"; btn.disabled=false; }
+        }
+        window.prevCar = function(){shopIdx=(shopIdx>0)?shopIdx-1:cars.length-1;updateShopUI();};
+        window.nextCar = function(){shopIdx=(shopIdx<cars.length-1)?shopIdx+1:0;updateShopUI();};
+        window.buyOrEquip = function(){
+            var c=cars[shopIdx]; var owned = false;
+            for(var i=0; i<playerData.ownedSkins.length; i++) if(playerData.ownedSkins[i] === c.id) owned = true;
+            if(owned){ playerData.equippedSkin=c.id; saveData(); updateShopUI(); } 
+            else if(playerData.money>=c.price){ playerData.money-=c.price; playerData.ownedSkins.push(c.id); playerData.equippedSkin=c.id; saveData(); updateShopUI(); } 
+            else { alert("Sem grana!"); }
+        };
+        window.toggleSound = function() { sound.toggle(); };
+        
+        // --- FUNÇÃO DE ATUALIZAÇÃO DA UI (CORRIGIDA) ---
+        function updateUI(){
+            // Atualiza o dinheiro no MENU
+            document.getElementById('menu-money').innerText=playerData.money; 
+            
+            // ATUALIZA O DINHEIRO NO JOGO (Correção Aqui)
+            document.getElementById('game-money').innerText = playerData.money;
+
+            var rec = (playerData.bestRecord === 999) ? "--" : playerData.bestRecord;
+            document.getElementById('record-display').innerText = "Recorde: " + rec + " s";
+            // Update HP
+            var fill = document.getElementById('hp-fill');
+            fill.style.width = hp + "%";
+            if(hp > 50) fill.style.background = "#00ff00";
+            else if(hp > 25) fill.style.background = "#ffff00";
+            else fill.style.background = "#ff0000";
+            // Btn Repair
+            if(hp < 100) document.getElementById('btn-repair').style.display = 'flex';
+            else document.getElementById('btn-repair').style.display = 'none';
+        }
+
+        var clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            var dt = clock.getDelta();
+
+            dayTime += dt * 0.01;
+            var sunY = Math.sin(dayTime);
+            sunLight.position.y = sunY * 100;
+            
+            var r,g,b, isNight;
+            if(sunY > 0.3) { r=0.5; g=0.8; b=1.0; isNight=false; } // Dia
+            else if(sunY > -0.3) { r=0.8; g=0.5; b=0.2; isNight=false; } // Tarde
+            else { r=0.05; g=0.05; b=0.15; isNight=true; } // Noite
+
+            scene.background.setRGB(r,g,b); scene.fog.color.setRGB(r,g,b);
+            ambientLight.intensity = isNight ? 0.1 : 0.6;
+            for(var i=0;i<carGroup.children.length;i++) {
+                var o=carGroup.children[i];
+                if(o.userData && o.userData.type==='head') o.intensity = isNight ? 2 : 0;
+            }
+
+            // MOEDAS INFINITAS ($100 CADA)
+            for(var i=0; i<coins.length; i++) {
+                coins[i].rotation.y += 0.05;
+                if(gameMode === 'PLAY' && coins[i].position.distanceTo(carGroup.position) < 2) {
+                    playerData.money += 100; 
+                    sound.playTone(800, 'sine', 0.1);
+                    // Respawn longe
+                    coins[i].position.x = (Math.random()-0.5)*700;
+                    coins[i].position.z = (Math.random()-0.5)*700;
+                    saveData(); // Chama updateUI() internamente
+                }
+            }
+
+            if (gameMode === 'PLAY') {
+                var cStats = cars[playerData.equippedSkin];
+                var acc = cStats.isGod ? godSpeedMult : cStats.accel;
+                
+                if(inputs.up) speed+=acc; if(inputs.down) speed-=acc;
+                speed *= cStats.friction;
+
+                if(Math.abs(speed)>0.1) {
+                    var turn = (cStats.type === 'sport' ? 0.06 : 0.04);
+                    if(inputs.left) { angle+=turn*((speed>0)?1:-1); if(Math.abs(speed)>0.6) createSkidMark(); }
+                    if(inputs.right) { angle-=turn*((speed>0)?1:-1); if(Math.abs(speed)>0.6) createSkidMark(); }
+                }
+
+                var vx = Math.sin(angle)*speed; var vz = Math.cos(angle)*speed;
+                var nextX = carGroup.position.x+vx; var nextZ = carGroup.position.z+vz;
+
+                var hit=false;
+                // COLISAO PREDIOS (-42 HP)
+                for(var i=0; i<buildings.length; i++){
+                    var b = buildings[i];
+                    if(nextX>b.x-b.w/2-1.2 && nextX<b.x+b.w/2+1.2 && nextZ>b.z-b.d/2-1.2 && nextZ<b.z+b.d/2+1.2) {
+                        hit=true;
+                        if(Math.abs(speed) > 0.1) {
+                            hp -= 42; speed *= -0.5; 
+                            sound.playTone(100, 'sawtooth', 0.2);
+                        }
+                    }
+                }
+                
+                // COLISAO CARROS (-42 HP)
+                for(var t=0; t<trafficCars.length; t++) {
+                    var tc = trafficCars[t];
+                    if(tc.userData.axis === 'x') {
+                        tc.position.x += tc.userData.speed * tc.userData.dir;
+                        if(tc.position.x > 400) tc.position.x = -400; if(tc.position.x < -400) tc.position.x = 400;
+                    } else {
+                        tc.position.z += tc.userData.speed * tc.userData.dir;
+                        if(tc.position.z > 400) tc.position.z = -400; if(tc.position.z < -400) tc.position.z = 400;
+                    }
+                    if(carGroup.position.distanceTo(tc.position) < 3.0) {
+                        hit=true; 
+                        if(Math.abs(speed) > 0.1) { 
+                            hp -= 42; speed *= -0.5; 
+                            playerData.money = Math.max(0, playerData.money-50); 
+                            sound.playTone(150, 'square', 0.2);
+                        }
+                    }
+                }
+
+                if(!hit) { carGroup.position.x=nextX; carGroup.position.z=nextZ; }
+                carGroup.rotation.y=angle;
+                sound.updatePitch(speed);
+                updateEffects();
+
+                // MORTE
+                if(hp <= 0) {
+                    alert("PERDA TOTAL! GUINCHO: $300");
+                    hp = 100; playerData.money = Math.max(0, playerData.money - 300);
+                    carGroup.position.set(0,0,0); speed = 0; saveData();
+                }
+
+                guideArrow.position.copy(carGroup.position); guideArrow.position.y+=3.5; 
+                guideArrow.lookAt(marker.position.x, guideArrow.position.y, marker.position.z);
+
+                var dist = carGroup.position.distanceTo(marker.position);
+                var txt = document.getElementById('mission-text'); 
+                var mmTarget = document.getElementById('mm-target');
+                var timerEl = document.getElementById('mission-timer');
+
+                if(missionState==='WAITING') {
+                    marker.material.color.setHex(0x00ff00); mmTarget.style.background='lime';
+                    txt.innerText="> PASSAGEIRO <"; txt.style.color="#0f0";
+                    timerEl.style.display = 'none';
+                    if(dist<5) { 
+                        missionState='DELIVERING'; sound.playTone(600,'square',0.2); setMission(); 
+                        missionTimer = 60; 
+                    }
+                } else {
+                    marker.material.color.setHex(0xff0000); mmTarget.style.background='red';
+                    txt.innerText="> DESTINO <"; txt.style.color="#f00";
+                    
+                    missionTimer -= dt;
+                    timerEl.style.display = 'block';
+                    timerEl.innerText = Math.ceil(missionTimer);
+
+                    if(missionTimer <= 0) {
+                        alert("TEMPO ESGOTADO! Sem pagamento.");
+                        missionState = 'WAITING'; setMission();
+                    }
+
+                    if(dist<5) { 
+                        missionState='WAITING'; sound.playTone(800,'sine',0.4); 
+                        var timeTaken = (Date.now() - missionStartTime) / 1000;
+                        var reward = 300;
+                        if(timeTaken < playerData.bestRecord) {
+                            alert("NOVO RECORDE: " + timeTaken.toFixed(1) + "s! (Bonus $500)");
+                            playerData.bestRecord = parseFloat(timeTaken.toFixed(1));
+                            reward += 500;
+                        }
+                        playerData.money+=reward; saveData(); setMission(); 
+                    }
+                }
+                updateUI(); 
+
+                var camDist = 12 + (speed*5); 
+                var camOff = new THREE.Vector3(0, 6 + (speed*2), -camDist).applyMatrix4(carGroup.matrixWorld);
+                camera.position.lerp(camOff, 0.1); camera.lookAt(carGroup.position);
+
+                var mmContent = document.getElementById('minimap-content');
+                mmContent.style.transform = 'rotate(' + (-angle) + 'rad)';
+                mmContent.style.webkitTransform = 'rotate(' + (-angle) + 'rad)';
+                var relX = marker.position.x - carGroup.position.x;
+                var relZ = marker.position.z - carGroup.position.z;
+                mmTarget.style.left = (50 + relX * 0.4) + '%';
+                mmTarget.style.top = (50 + relZ * 0.4) + '%';
+
+            } else if(gameMode === 'MENU' || gameMode === 'SHOP') {
+                var t=Date.now()*0.0005;
+                camera.position.set(carGroup.position.x+Math.sin(t)*15, carGroup.position.y+8, carGroup.position.z+Math.cos(t)*15);
+                camera.lookAt(carGroup.position);
+            }
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', function() { camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+        updateUI(); animate();
+        
+        // Teclado
+        document.addEventListener('keydown', function(e){
+            if(gameMode==='PLAY'){
+                if(e.key==='w'||e.key==='ArrowUp')inputs.up=true; if(e.key==='s'||e.key==='ArrowDown')inputs.down=true;
+                if(e.key==='a'||e.key==='ArrowLeft')inputs.left=true; if(e.key==='d'||e.key==='ArrowRight')inputs.right=true;
+            }
+        });
+        document.addEventListener('keyup', function(e){
+            if(gameMode==='PLAY'){
+                if(e.key==='w'||e.key==='ArrowUp')inputs.up=false; if(e.key==='s'||e.key==='ArrowDown')inputs.down=false;
+                if(e.key==='a'||e.key==='ArrowLeft')inputs.left=false; if(e.key==='d'||e.key==='ArrowRight')inputs.right=false;
+            }
+        });
+    </script>
+</body>
+</html>
